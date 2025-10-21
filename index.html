@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Celestial R Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+      };
+    </script>
+
+    <!-- React + Router -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-router-dom@6/umd/react-router-dom.production.min.js"></script>
+
+    <!-- Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-storage-compat.js"></script>
+  </head>
+  <body class="bg-[#0d0d0f] text-slate-100">
+    <div id="root"></div>
+
+    <script type="text/javascript">
+      const { useState, useEffect, useMemo, useRef } = React;
+      const { BrowserRouter, Routes, Route, Link } = ReactRouterDOM;
+
+      // ✅ Your Firebase config (corrected storage bucket)
+      const firebaseConfig = {
+        apiKey: "AIzaSyAU1VUMYDIcNq8pd9wS3qSvUV9CwCl6baE",
+        authDomain: "class-web-4bf8c.firebaseapp.com",
+        projectId: "class-web-4bf8c",
+        storageBucket: "class-web-4bf8c.appspot.com", // corrected
+        messagingSenderId: "794537529823",
+        appId: "1:794537529823:web:3bda35f950967e705f346a"
+      };
+
+      // Initialize Firebase
+      firebase.initializeApp(firebaseConfig);
+      const db = firebase.firestore();
+      const storage = firebase.storage();
+
+      // 🔧 Helper: upload file to storage
+      async function uploadFileTo(path, file) {
+        const ref = storage.ref().child(path);
+        await ref.put(file);
+        return await ref.getDownloadURL();
+      }
+
+      // --- Layout components ---
+      function Sidebar() {
+        return (
+          <aside className="hidden md:flex w-64 flex-col p-4 bg-slate-900">
+            <nav className="space-y-2">
+              <Link to="/" className="block p-2 rounded hover:bg-slate-800">Home</Link>
+              <Link to="/members" className="block p-2 rounded hover:bg-slate-800">Members</Link>
+              <Link to="/memes" className="block p-2 rounded hover:bg-slate-800">Memes</Link>
+              <Link to="/chat" className="block p-2 rounded hover:bg-slate-800">Chat</Link>
+              <Link to="/admin" className="block p-2 rounded hover:bg-slate-800">Admin</Link>
+            </nav>
+          </aside>
+        );
+      }
+      function Topbar() {
+        return (
+          <header className="flex items-center justify-between px-4 py-3 bg-slate-900 md:ml-64">
+            <h1 className="text-xl font-semibold">Celestial R Dashboard</h1>
+          </header>
+        );
+      }
+      function AppLayout({ children }) {
+        return (
+          <div className="min-h-screen">
+            <Topbar />
+            <div className="md:flex">
+              <Sidebar />
+              <main className="flex-1 p-4 md:ml-64">{children}</main>
+            </div>
+          </div>
+        );
+      }
+
+      // --- Pages ---
+      function Home() {
+        return (
+          <AppLayout>
+            <h2 className="text-2xl font-bold mb-2">Welcome to Celestial R</h2>
+            <p className="text-slate-300 mb-4">United in memories and laughter.</p>
+            <iframe
+              className="w-full h-24 rounded"
+              src="https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M"
+              allow="encrypted-media"
+            ></iframe>
+            <div className="mt-4">
+              <h3 className="font-semibold mb-2">TikTok Spotlight</h3>
+              <blockquote
+                className="tiktok-embed"
+                cite="https://www.tiktok.com/@ezekiel.kamau16"
+                data-unique-id="ezekiel.kamau16"
+                style={{ maxWidth: "480px", minWidth: "325px" }}
+              >
+                <section></section>
+              </blockquote>
+              <script async src="https://www.tiktok.com/embed.js"></script>
+            </div>
+          </AppLayout>
+        );
+      }
+
+      function Members() {
+        const [members, setMembers] = useState([]);
+        const [name, setName] = useState("");
+        const [photo, setPhoto] = useState(null);
+
+        useEffect(() => {
+          db.collection("members").onSnapshot((snap) => {
+            setMembers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+          });
+        }, []);
+
+        async function addMember(e) {
+          e.preventDefault();
+          let url = null;
+          if (photo) {
+            url = await uploadFileTo(`members/${Date.now()}-${photo.name}`, photo);
+          }
+          await db.collection("members").add({ name, profile_photo_url: url });
+          setName(""); setPhoto(null);
+        }
+
+        return (
+          <AppLayout>
+            <h2 className="text-xl font-bold mb-4">Members</h2>
+            <form onSubmit={addMember} className="space-y-2 mb-4">
+              <input className="px-3 py-2 rounded bg-slate-800" placeholder="Name" value={name} onChange={(e)=>setName(e.target.value)} />
+              <input type="file" onChange={(e)=>setPhoto(e.target.files[0])} />
+              <button className="px-3 py-2 rounded bg-indigo-600 text-white">Add Member</button>
+            </form>
+            <div className="grid md:grid-cols-3 gap-4">
+              {members.map(m=>(
+                <div key={m.id} className="bg-slate-800 p-3 rounded">
+                  {m.profile_photo_url && <img src={m.profile_photo_url} className="w-16 h-16 rounded-full mb-2" />}
+                  <p>{m.name}</p>
+                </div>
+              ))}
+            </div>
+          </AppLayout>
+        );
+      }
+
+      function Memes() {
+        const [memes, setMemes] = useState([]);
+        useEffect(()=>{
+          db.collection("memes").orderBy("created_at","desc").onSnapshot(snap=>{
+            setMemes(snap.docs.map(d=>({id:d.id,...d.data()})));
+          });
+        },[]);
+        return (
+          <AppLayout>
+            <h2 className="text-xl font-bold mb-4">Memes</h2>
+            <div className="grid md:grid-cols-3 gap-4">
+              {memes.map(m=>(
+                <div key={m.id} className="bg-slate-800 p-3 rounded">
+                  <img src={m.image_url} className="w-full rounded" />
+                </div>
+              ))}
+            </div>
+          </AppLayout>
+        );
+      }
+
+      function Chat() {
+        return (
+          <AppLayout>
+            <h2 className="text-xl font-bold">Chat (stub)</h2>
+          </AppLayout>
+        );
+      }
+
+      function Admin() {
+        return (
+          <AppLayout>
+            <h2 className="text-xl font-bold">Admin Panel (stub)</h2>
+          </AppLayout>
+        );
+      }
+
+      function App() {
+        return (
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/members" element={<Members />} />
+              <Route path="/memes" element={<Memes />} />
+              <Route path="/chat" element={<Chat />} />
+              <Route path="/admin" element={<Admin />} />
+            </Routes>
+          </BrowserRouter>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+      </html>
